@@ -26,6 +26,14 @@ Files in `content/` load in number order. Each subject calls `TAPEOUT.subject({.
 
 Topics are numbered from their position: the first in `dig` is `dig-1`. **Only add topics and questions at the end of a list.** Reordering or deleting them attaches saved progress to the wrong item.
 
+## Objectives and videos
+
+`content/08-objectives.js` lists what to learn in each topic, with one exact video each and the questions it covers. The app shows missed ones first and only as many as fit the session.
+
+## Lessons
+
+`content/09-lessons.js` holds the “Teach me here” lessons, one per objective and in the same order. Each has three explanations (plain, everyday picture, worked example) and six questions. The app uses two questions per explanation. Topics without lessons are taught from their key points and problems.
+
 ## Questions with new numbers each time
 
 Use a function in place of the list. `r(a, b)` gives a whole number from a to b.

@@ -67,6 +67,51 @@
   }
   const passes = (right, n) => n > 0 && n - right <= (n >= 5 ? 1 : 0);   // always 80% or better
 
+  // Which objectives to study now. Missed questions first, then the rest in teaching order, until the session is full.
+  function studyPlan(S, C, id, minutes) {
+    const t = C.topics[id], x = T(S, id), missed = new Set(x.missed || []), known = new Set(x.known || []);
+    for (const q of t.qs) if ((S.mistakes[q.id] || {}).due) { missed.add(q.id); known.delete(q.id); }
+    const all = (t.goals || []).map((g, i) => { const q = g.q.map(n => id + '_' + n); return Object.assign({ i }, g, { why: q.some(k => missed.has(k)) ? 'missed' : q.length && q.every(k => known.has(k)) ? 'known' : 'new' }); });
+    const rank = { missed: 0, new: 1, known: 2 }, now = [], later = []; let left = minutes * 60;
+    all.slice().sort((a, b) => rank[a.why] - rank[b.why] || a.i - b.i).forEach(g => {
+      const fits = g.why !== 'known' && (!now.some(y => y.s) || (g.s || 0) <= left);
+      if (fits) { now.push(g); left -= g.s || 0; } else later.push(g);
+    });
+    return { now, later, secs: now.reduce((n, g) => n + (g.s || 0), 0) };
+  }
+
+  // ---------- "teach me here": one short explanation, two questions, and a new explanation if either is wrong ----------
+  const WAYS = [{ id: 'plain', name: 'In plain words' }, { id: 'picture', name: 'As an everyday picture' }, { id: 'steps', name: 'As a worked example' }], ROUND = 2;
+  function wayOrder(S) {                    // start with the kind of explanation that has worked best for you, once there is enough to go on
+    const w = (S.meta.ways || {}), tries = WAYS.reduce((n, x) => n + (w[x.id] || [0, 0])[1], 0), rate = i => { const [a, b] = w[WAYS[i].id] || [0, 0]; return (a + 1) / (b + 2); };
+    return tries < 6 ? [0, 1, 2] : [0, 1, 2].sort((a, b) => rate(b) - rate(a) || a - b);
+  }
+  function lesson(S, C, id, g) {            // g is the objective number. Topics without written lessons are taught from their key points and problems.
+    const t = C.topics[id], l = (t.lessons || [])[g];
+    if (l) return { title: t.goals[g].t, rounds: wayOrder(S).map(i => ({ way: WAYS[i], text: l.ways[i] })), qs: l.q.map((raw, i) => ({ id: id + '_L' + g + 'q' + i, raw })) };
+    const r = [{ way: { id: '', name: 'The key points' }, text: t.keys.map(k => '• ' + k).join('\n') }];
+    if (t.p.length) r.push({ way: { id: '', name: 'As a worked example' }, text: t.p[0][1] + '\n\n' + t.p[0][2] });
+    r.push({ way: { id: '', name: 'The common mistake, and a real use' }, text: (t.trap ? t.trap + '\n\n' : '') + (t.apply ? t.apply[0] + '\n\n' + t.apply[1] : t.keys[0]) });
+    const q = shuffle(t.qs), qs = Array.from({ length: q.length < ROUND ? q.length : r.length * ROUND }, (_, i) => q[i % q.length]);   // few questions: go round again, never the same pair twice running
+    return { title: t.name, rounds: q.length < ROUND ? r.slice(0, 1) : r, qs };
+  }
+
+  // ---------- doubts ----------
+  const doubts = S => Object.entries((S.meta.doubts || {}).items || {}).map(([id, d]) => Object.assign({ id }, d)).sort((a, b) => a.at - b.at);
+  const STOP = new Set('the and for are you your why how what when which does did was with that this from into have has had can not but get got its one two use used using work works mean means need needs still don dont understand confused about between difference then than them they there explain question doubt topic know really will would should could just like more'.split(' '));
+  const SAME = { mux: 'multiplexer', muxes: 'multiplexer', kmap: 'karnaugh', ff: 'flipflop', fsm: 'machine', hexadecimal: 'hex', cla: 'lookahead' };
+  const words = s => [...new Set(String(s).toLowerCase().replace(/flip[- ]?flops?/g, 'flipflop').replace(/k[- ]maps?/g, 'karnaugh').replace(/2['’]?s comp/g, 'two’s comp').replace(/[^a-z0-9]+/g, ' ').split(' ').map(w => SAME[w] || w).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.length > 4 ? w.replace(/(ing|ed|es|s|e)$/, '') : w))];
+  let bag = null;                           // every lesson and topic as a set of words, built on the first search
+  function matchDoubt(C, text, topic) {     // up to two places in the app that may answer a doubt
+    if (!bag || bag.C !== C) {
+      const a = []; for (const t of Object.values(C.topics)) (t.lessons || [null]).forEach((l, g) => a.push({ id: t.id, g, head: new Set(words(t.name + ' ' + (l ? t.goals[g].t : ''))), body: new Set(words(l ? l.ways.slice(0, 2).join(' ') : t.keys.join(' ') + ' ' + t.trap)) }));
+      const df = {}; a.forEach(d => new Set([...d.head, ...d.body]).forEach(w => df[w] = (df[w] || 0) + 1)); bag = { C, a, df };
+    }
+    const q = words(text).filter(w => bag.df[w]); if (!q.length) return [];
+    const val = w => Math.log(1 + bag.a.length / bag.df[w]), all = bag.a.map(d => ({ id: d.id, g: d.g, n: q.reduce((x, w) => x + val(w) * (d.head.has(w) ? 2 : d.body.has(w) ? 1 : 0), 0) + (d.id === topic ? .5 : 0) })).sort((x, y) => y.n - x.n);
+    return all.filter(x => x.n >= 3.5 && x.n > all[0].n * .7).slice(0, 2);
+  }
+
   // ---------- spaced reviews ----------
   function review(x, ok, today) {
     const rev = ok ? (x.rev || 0) + 1 : Math.max(0, (x.rev || 0) - 1);
@@ -76,6 +121,7 @@
     const a = [];
     for (const [id, t] of Object.entries(S.topics)) if (t.s === 'done' && t.due && t.due <= today && C.topics[id]) a.push({ kind: 'topic', id, due: t.due });
     for (const [id, m] of Object.entries(S.mistakes)) if (m.due && m.due <= today && findQ(C, id)) a.push({ kind: 'mistake', id, due: m.due });
+    for (const d of doubts(S)) if (d.ans && d.due && d.due <= today) a.push({ kind: 'doubt', id: d.id, due: d.due });
     return a.sort((x, y) => x.due < y.due ? -1 : x.due > y.due ? 1 : 0);
   }
   const findQ = (C, qid) => { const t = C.topics[qid.slice(0, qid.lastIndexOf('_'))]; return t && t.qs.find(q => q.id === qid); };
@@ -136,6 +182,8 @@
     if (m === 'comeback') return { type: 'comeback', title: 'Welcome back. One small thing.', sub: d.length ? 'A single review. Nothing has piled up against you.' : 'Look at your current topic for 10 minutes.', min: 10, href: d.length ? '#review' : a ? '#t-' + a : '#learn', limit: 1 };
     if (d.length) return { type: 'review', title: 'Recall ' + Math.min(d.length, DAILY) + ' thing' + (Math.min(d.length, DAILY) > 1 ? 's' : '') + ' from memory', sub: d.length > DAILY ? 'Only ' + DAILY + ' now. The other ' + (d.length - DAILY) + ' can wait.' : 'Notes closed. Then you are free to move on.', min: Math.min(d.length, DAILY) * 4, href: '#review', limit: DAILY };
     if (m === 'exam') return { type: 'exam', title: 'Study for your exam', sub: 'New topics are paused. Your short reviews carry on, and the plan restarts after the exam.', min: 25, href: '#calendar' };
+    const q = doubts(S).find(x => !x.ans && x.tried !== today && day(x.at) < today);   // yesterday's doubts, one at a time, before anything new
+    if (q) return { type: 'doubt', id: q.id, title: 'Clear up a doubt', sub: q.text, min: 10, href: '#d-' + q.id };
     if (a) {
       const t = C.topics[a], s = T(S, a).step || 0;
       if (t) return { type: 'topic', id: a, title: ['Check what you know: ', 'Learn: ', 'Practise: ', 'Apply: ', 'Prove it: '][s] + t.name, sub: ['Two questions before any teaching.', 'One idea from one source.', 'Solve with notes closed.', 'One unfamiliar problem.', 'Pass this without notes to finish the topic.'][s], min: s === 0 ? 5 : s === 4 ? 10 : block(S, C, today, s === 1 ? 'learn' : ''), href: '#t-' + a };
@@ -201,6 +249,6 @@
     return e;
   }
 
-  const api = { GAPS, DAILY, day, at, add, diff, buildIndex, ask, shuffle, isDone, mastered, level, subjectLevel, active, open, steps, nextOf, doneTest, passes, review, due, findQ, logItems, streak, mode, rules, block, finished, projectOpen, projectTask, next, pace, roles, bestRole, report, effect, checkPack };
+  const api = { GAPS, DAILY, day, at, add, diff, buildIndex, ask, shuffle, isDone, mastered, level, subjectLevel, active, open, studyPlan, wayOrder, lesson, ROUND, doubts, matchDoubt, steps, nextOf, doneTest, passes, review, due, findQ, logItems, streak, mode, rules, block, finished, projectOpen, projectTask, next, pace, roles, bestRole, report, effect, checkPack };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

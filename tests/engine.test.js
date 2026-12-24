@@ -50,6 +50,27 @@ test('too much watching shortens learning steps', () => {
   eq.ok(E.rules(s, C, D).find(r => r.id === 'watch').on); eq.equal(E.block(s, C, D, 'learn'), 15); eq.equal(E.block(s, C, D), 25);
 });
 test('no role is suggested before three rated projects', () => eq.equal(E.bestRole(E.roles(S({ projects: { uart: { done: [], fun: 5 } } }), C)), null));
+test('study plan puts missed questions first, hides known ones and fits the session', () => {
+  const s = S({ topics: { 'dig-4': { s: 'active', step: 1, known: ['dig-4_1'] } }, mistakes: { 'dig-4_0': { due: D } } }), p = E.studyPlan(s, C, 'dig-4', 25);
+  eq.equal(p.now[0].why, 'missed'); eq.ok(p.secs <= 25 * 60); eq.ok(p.later.some(g => g.why === 'known')); eq.ok(!p.now.some(g => g.why === 'known'));
+});
+test('every objective points at a real question and a well-formed video', () => {
+  for (const t of Object.values(C.topics)) if (t.goals) { const seen = new Set(t.goals.flatMap(g => g.q)); t.qs.forEach((q, i) => eq.ok(seen.has(i), q.id)); t.goals.forEach(g => { g.q.forEach(n => eq.ok(t.qs[n], t.id)); if (g.id) { eq.match(g.id, /^[\w-]{11}$/); eq.ok(g.s > 60 && g.v); } }); }
+});
+test('every digital objective has a lesson with three explanations and six sound questions', () => {
+  for (const t of C.sub.dig.topics) { eq.equal(t.lessons.length, t.goals.length, t.id); t.lessons.forEach((l, g) => { eq.equal(l.ways.length, 3); l.ways.forEach(w => eq.ok(w.length < 320)); eq.equal(l.q.length, 6); E.lesson(S(), C, t.id, g).qs.forEach(q => { for (let i = 0; i < 30; i++) { const a = E.ask(q); eq.equal(new Set(a.opts).size, 4, a.text); eq.ok(a.opts.includes(a.right) && a.why); } }); }); }
+});
+test('every topic can be taught, with new questions in each round', () => {
+  for (const id of Object.keys(C.topics)) { const l = E.lesson(S(), C, id, 0); eq.ok(l.rounds.length >= 2 && l.qs.length >= l.rounds.length * E.ROUND, id); l.rounds.forEach((r, i) => { eq.ok(r.text, id); eq.notEqual(l.qs[i * 2].id, l.qs[i * 2 + 1].id); }); }
+});
+test('lessons start with the kind of explanation that works best', () => {
+  eq.deepEqual(E.wayOrder(S()), [0, 1, 2]); eq.equal(E.wayOrder(S({ meta: { ways: { plain: [0, 4], picture: [4, 4], steps: [1, 2] } } }))[0], 1);
+});
+test('doubts find a matching lesson, wait a day, then come up, and answers are reviewed', () => {
+  eq.equal(E.matchDoubt(C, 'why does an 8 to 1 mux need only 3 select lines?')[0].id, 'dig-4'); eq.equal(E.matchDoubt(C, 'how is a johnson counter different')[0].id, 'dig-6'); eq.equal(E.matchDoubt(C, 'why does hold violation not depend on clock period')[0].id, 'dig-8'); eq.equal(E.matchDoubt(C, 'what is my college fee').length, 0);
+  const mk = d => S({ meta: { style: { a: Array(13).fill('S') }, doubts: { items: { q1: Object.assign({ text: 'why?', at: +E.at(E.add(D, -1)) }, d) } } } });
+  eq.equal(E.next(mk({}), C, D).type, 'doubt'); eq.notEqual(E.next(mk({ at: +E.at(D) }), C, D).type, 'doubt'); eq.notEqual(E.next(mk({ tried: D }), C, D).type, 'doubt'); eq.equal(E.due(mk({ ans: 'x', due: D }), C, D)[0].kind, 'doubt');
+});
 test('content packs are checked before use', () => {
   eq.deepEqual(E.checkPack({ topic: 'dig-1', q: [['a', 'b', 'c', 'd', 'e', 'f']] }, C), []);
   eq.equal(E.checkPack({ topic: 'dig-1', q: [['a', 'b', 'b', 'd', 'e', 'f']] }, C).length, 1);

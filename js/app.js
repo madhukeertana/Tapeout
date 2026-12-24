@@ -46,7 +46,7 @@ function quizHTML() {
   const q = Z.list[Z.i], r = Z.res[Z.i], t = C.topics[q.id.slice(0, q.id.lastIndexOf('_'))];
   return `<div class="stack quiz"><div class="row sp"><span class="tag">${Z.i + 1} of ${Z.list.length}</span>${Z.mixed && t ? `<span class="mut sm">${esc(t.name)}</span>` : ''}</div>
   <h2>${esc(q.text)}</h2><div class="stack" style="gap:10px">${q.opts.map((x, i) => `<button class="opt ${Z.shown ? x === q.right ? 'r' : i === Z.pick ? 'w' : '' : ''}" data-act="pick" data-i="${i}" ${Z.shown ? 'disabled' : ''} aria-pressed="${!Z.shown && Z.pick === i}">${esc(x)}</button>`).join('')}</div>
-  ${Z.shown ? `<div class="softbox stack"><p><b class="${r.ok ? 'good' : 'bad'}">${r.ok ? r.sure ? 'Right.' : 'Right, though you were guessing.' : 'Not this time.'}</b> ${esc(q.why)}</p>${r.ok ? '' : area('think', 'I thought…', 'What were you thinking? This goes in your mistake book.')}</div><button class="go" data-act="qnext">${Z.i + 1 < Z.list.length ? 'Next' : 'Finish'}</button>`
+  ${Z.shown ? `<div class="softbox stack"><p><b class="${r.ok ? 'good' : 'bad'}">${r.ok ? r.sure ? 'Right.' : 'Right, though you were guessing.' : 'Not this time.'}</b> ${esc(q.why)}</p>${r.ok || Z.noBook ? '' : area('think', 'I thought…', 'What were you thinking? This goes in your mistake book.')}</div><button class="go" data-act="qnext">${Z.i + 1 < Z.list.length ? 'Next' : 'Finish'}</button>`
   : `<div class="row"><button class="go" data-act="answer" data-sure="1" ${Z.pick === null ? 'disabled' : ''}>I’m sure</button><button data-act="answer" ${Z.pick === null ? 'disabled' : ''}>I’m guessing</button><button class="quiet" data-act="answer" data-idk="1">I don’t know</button></div>`}</div>`;
 }
 function saveMistake(q, r, think) { const m = S.mistakes[q.id] || { n: 0 }; St.put('mistakes', q.id, { n: m.n + 1, rev: 0, due: E.add(today(), 1), at: Date.now(), text: q.text, right: q.right, pick: r.pick, why: q.why, sure: r.sure, think: think || m.think || '' }); }
@@ -55,7 +55,7 @@ function saveMistake(q, r, think) { const m = S.mistakes[q.id] || { n: 0 }; St.p
 const icon = { today: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>', learn: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>', build: '<path d="M14 6a4 4 0 0 0 5 5l-8.500 8.500a2.800 2.800 0 0 1-4-4L15 7M14 6l3-3 4 4-2 4"/>', career: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' };
 const tabs = [['today', 'Today'], ['learn', 'Learn'], ['calendar', 'Calendar'], ['build', 'Build'], ['career', 'Career']];
 const seg = (a, cur) => `<nav class="seg" aria-label="Sections">${a.map(x => `<a href="#${x[0]}" ${x[0] === cur ? 'aria-current="page"' : ''}>${x[1]}</a>`).join('')}</nav>`;
-const learnSeg = c => seg([['learn', 'Roadmap'], ['mistakes', 'Mistake book']], c), careerSeg = c => seg([['career', 'Interview'], ['resume', 'Resume'], ['internships', 'Internships'], ['certificates', 'Certificates'], ['roles', 'Role finder']], c), meSeg = c => seg([['me', 'Plan'], ['style', 'Study style'], ['report', 'Monthly check'], ['content', 'Add content'], ['data', 'Settings']], c);
+const learnSeg = c => seg([['learn', 'Roadmap'], ['doubts', 'Doubts'], ['mistakes', 'Mistake book']], c), careerSeg = c => seg([['career', 'Interview'], ['resume', 'Resume'], ['internships', 'Internships'], ['certificates', 'Certificates'], ['roles', 'Role finder']], c), meSeg = c => seg([['me', 'Plan'], ['style', 'Study style'], ['report', 'Monthly check'], ['content', 'Add content'], ['data', 'Settings']], c);
 function die() {
   const a = E.active(S);
   return `<div class="die" id="die"><div class="floor">${C.subs.map(s => `<a class="blk ${s.depth === 'core' ? 'core' : ''}" style="--h:${+s.hue || 0}" href="#s-${esc(s.id)}" aria-label="${esc(s.name)}, ${pct(E.subjectLevel(S, s))} complete"><b>${esc(s.name)}</b><span class="cells">${s.topics.map(t => `<i class="${t.id === a ? 'now' : ''}" style="--v:${E.level(S, t.id).toFixed(2)}"></i>`).join('')}</span></a>`).join('')}<span class="mark">Tapeout<br>${esc(prof().target.slice(0, 4))}</span></div></div>`;
@@ -88,14 +88,33 @@ V.s = id => {
   <div class="stack"><h2>Resources</h2><div class="softbox stack"><p><b>Main source</b><br>${link(s.main) || 'Not set'}</p>${s.practice ? `<p><b>Practice</b><br>${link(s.practice)}</p>` : ''}${s.book ? `<p><b>Book</b><br>${link(s.book)}</p>` : ''}${s.backup ? `<details><summary>I’m stuck, show the backup</summary><p>${link(s.backup)}</p></details>` : ''}</div>
   ${ps.length ? `<h2>Projects</h2><div class="list">${ps.map(p => `<a class="item" href="#p-${p.id}"><div><b>${esc(p.name)}</b><br><span class="mut sm">${esc(p.why)}</span></div></a>`).join('')}</div>` : ''}</div></div></div>`;
 };
+const clockTime = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+function goalsHTML(t, s, b) {
+  const x = S.topics[t.id] || {}, teach = (g, label) => `<button class="mini" data-act="teach" data-id="${t.id}" data-g="${g}">${label}</button>`;
+  if (!t.goals) { const u = s.find ? { t: 'Search for this topic in the course', u: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' ' + t.name) } : s.main; return `<div class="stack"><h2>Learn this in ${b} minutes</h2><p>By the end, you should be able to explain each of these:</p><ul>${t.keys.map(k => `<li>${esc(k)}</li>`).join('')}</ul><p>${link(u) || 'Use your main source.'}</p><p class="mut sm">Exact videos are not picked for this topic yet.</p><div class="softbox stack"><p><b>Would you rather learn it here?</b> Read a short explanation and answer two questions. If you miss one, it is explained another way.</p><div>${teach(0, x.taught ? 'Teach me again' : 'Teach me here')}</div></div></div>`; }
+  const p = E.studyPlan(S, C, t.id, b), tag = { missed: '<span class="tag hot">You missed this</span>', known: '<span class="tag ok">You know this</span>', new: '' };
+  const row = (g, n) => `<div class="item goal">${n ? `<span class="num">${n}</span>` : ''}<div><b>${esc(g.t)}</b> ${(x.taught || {})[g.i] ? '<span class="tag ok">Learned here</span>' : tag[g.why]}<br>${g.id ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${esc(g.v)}</a> <span class="mut sm">${clockTime(g.s)}</span>` : '<span class="mut">No video for this one</span>'}<div class="under">${teach(g.i, (x.taught || {})[g.i] ? 'Teach me again' : 'Teach me here instead')}</div></div></div>`;
+  return `<div class="stack"><h2>${p.now.length ? `Learn ${p.now.length === 1 ? 'this' : 'these ' + p.now.length} now, ${Math.round(p.secs / 60)} minutes of video` : 'You already know this part'}</h2><p>Watch the video, or choose “Teach me here” for a short explanation and two questions. By the end, you can:</p><div class="list">${p.now.map((g, i) => row(g, i + 1)).join('')}</div>${p.later.length ? `<details><summary>Not needed now (${p.later.length})</summary><div class="list">${p.later.map(g => row(g)).join('')}</div></details>` : ''}</div>`;
+}
+// the short lesson: explain, ask two questions, explain another way
+function teachHTML(t) {
+  const l = ui.tl, L = l.L, n = L.rounds.length, r = L.rounds[l.r], para = `<div class="para">${esc(r.text)}</div>`;
+  const vid = (t.goals || [])[l.g], plan = t.goals ? E.studyPlan(S, C, t.id, E.block(S, C, today(), 'learn')).now.filter(g => !((S.topics[t.id] || {}).taught || {})[g.i]) : [];
+  const back = '<button class="quiet" data-act="tlend">Back to the topic</button>';
+  if (l.st === 'pass') return `<div class="stack"><span class="tag ok" style="justify-self:start">Learned</span><h2>You’ve got it</h2><p>Both right: ${esc(L.title)}.${l.guess ? ' You were guessing on at least one, so it may help to see it once more another way.' : ''}</p><div class="row">${plan.length ? `<button class="go" data-act="teach" data-id="${t.id}" data-g="${plan[0].i}">Next: ${esc(plan[0].t)}</button>` : ''}${l.guess && l.r + 1 < n ? '<button data-act="tlmore">Explain it another way</button>' : ''}${back}</div></div>${doubtBox(t.id)}`;
+  if (l.st === 'stuck') return `<div class="stack"><h2>Let’s come at this from outside</h2><p>You have now seen ${n === 1 ? 'the explanation' : plural(n, 'explanation')} and it still isn’t clear. That happens. Save it as a doubt, and Tapeout will bring it back tomorrow.</p>${vid && vid.id ? `<p>Or watch: <a href="https://www.youtube.com/watch?v=${encodeURIComponent(vid.id)}" target="_blank" rel="noopener">${esc(vid.v)}</a> <span class="mut sm">${clockTime(vid.s)}</span></p>` : ''}</div>${doubtBox(t.id, 'I still don’t get this: ' + L.title)}<div class="row"><button data-act="teach" data-id="${t.id}" data-g="${l.g}">Start this lesson again</button>${back}</div>`;
+  return `<div class="stack"><p class="mut">${l.r ? 'Not quite yet, so here it is another way' : 'Read this once, slowly'}. ${esc(r.way.name)}, ${l.r + 1} of ${n}.</p><h2>${esc(L.title)}</h2>${para}<div class="row"><button class="go" data-act="tltest">Test me on it</button>${back}</div></div>`;
+}
+const doubtBox = (id, pre) => { const k = 'dbt-' + (id || 'new'), n = E.doubts(S).filter(d => !d.ans && d.topic === id).length; if (pre && !drafts[k]) { drafts[k] = pre; saveDrafts(); } return `<div class="stack ask">${area(k, 'Why does…', id ? 'Still have a doubt, or a topic to come back to?' : 'Your doubt, or a topic you want to learn')}<div class="row"><button data-act="dadd" data-id="${id || ''}">Save it for later</button>${id && n ? `<a href="#doubts" class="mut">${plural(n, 'open doubt')} on this topic</a>` : ''}</div></div>`; };
 const STEP = ['Check', 'Learn', 'Practise', 'Apply', 'Prove'];
 V.t = id => {
   const t = C.topics[id]; if (!t) return V.learn(); const s = C.sub[t.sid], x = S.topics[id] || {}, a = E.active(S), st = x.step || 0, fails = (x.gates || []).filter(g => !g.pass).length;
   const head = `<div class="stack"><a href="#s-${esc(s.id)}" class="mut">${esc(s.name)}</a><h1>${esc(t.name)}</h1></div>`;
   if (Z && Z.at === route) return `<div class="wrap narrow gap">${head}${quizHTML()}</div>`;
-  if (ui.win === id) return `<div class="wrap narrow stack win" style="--h:${+s.hue || 0}"><div class="chip"><i></i></div><h1>${esc(t.name)} is lit</h1><p>You proved it without notes. Short reviews will come back after 1, 3, 7 and 21 days.</p>${go('#today', 'What’s next')}</div>`;
+  if (ui.tl && ui.tl.id === id) return `<div class="wrap narrow gap in">${head}${teachHTML(t)}</div>`;
+  if (ui.win === id) return `<div class="wrap narrow stack win" style="--h:${+s.hue || 0}"><div class="chip"><i></i></div><h1>${esc(t.name)} is lit</h1><p>You proved it without notes. Short reviews will come back after 1, 3, 7 and 21 days.</p>${go('#today', 'What’s next')}<div style="text-align:left;width:100%">${doubtBox(id)}</div></div>`;
   const notes = `<div class="stack"><h2>Key points</h2><ul>${t.keys.map(k => `<li>${esc(k)}</li>`).join('')}</ul>${t.trap ? `<p class="softbox"><b>Common mistake.</b> ${esc(t.trap)}</p>` : ''}</div>`;
-  if (x.s === 'done') return `<div class="wrap narrow gap in">${head}<div class="row"><span class="tag ok">${E.mastered(S, id) ? 'Mastered' : 'Done'}</span>${x.due ? `<span class="mut">Next review ${nice(x.due)}</span>` : ''}</div>${x.note ? `<div class="stack"><h2>In your words</h2><p style="white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}<details><summary>Show the key points</summary>${notes}</details><div class="row"><button data-act="extra" data-id="${id}">Practise again</button><button class="quiet" data-act="redo" data-id="${id}">Study it again from the start</button></div></div>`;
+  if (x.s === 'done') return `<div class="wrap narrow gap in">${head}<div class="row"><span class="tag ok">${E.mastered(S, id) ? 'Mastered' : 'Done'}</span>${x.due ? `<span class="mut">Next review ${nice(x.due)}</span>` : ''}</div>${x.note ? `<div class="stack"><h2>In your words</h2><p style="white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}<details><summary>Show the key points</summary>${notes}</details><div class="row"><button data-act="extra" data-id="${id}">Practise again</button><button class="quiet" data-act="redo" data-id="${id}">Study it again from the start</button></div>${doubtBox(id)}</div>`;
   if (x.s !== 'active') {
     const op = E.open(S, C, id);
     return `<div class="wrap narrow gap in">${head}<div class="card stack"><p>${op ? 'First, two quick questions to see what you already know. No teaching until then.' : 'This opens when you finish the topic before it. You can open it early if you already know that part.'}</p>${a && a !== id && C.topics[a] ? `<p class="mut">You are working on ${esc(C.topics[a].name)}. Starting this will park it, with your progress kept.</p>` : ''}<div class="row"><button class="go" data-act="begin" data-id="${id}">${op ? x.s === 'parked' ? 'Pick it up again' : 'Start' : 'Open it early'}</button></div></div><p class="mut">About ${t.h} hours in total, in short sessions.</p></div>`;
@@ -104,11 +123,11 @@ V.t = id => {
   const stuck = s.backup ? `<details ${fails >= 2 ? 'open' : ''}><summary>I’m stuck</summary><p>Try the backup: ${link(s.backup)}. Or copy your question for any AI tool.</p><p><button data-act="askai" data-id="${id}">Copy a question for AI</button></p></details>` : '';
   let body = '';
   if (st === 0) body = `<div class="card stack"><h2>What do you already know?</h2><p>Two questions. Get both right and be sure, and you can go straight to the test.</p><button class="go" data-act="pre" data-id="${id}">Begin</button></div>`;
-  if (st === 1) body = `<div class="card stack"><h2>Learn it in ${b} minutes</h2><p>Open ${link(s.main) || 'your main source'} and look for <b>${esc(t.name.toLowerCase())}</b>. One source is enough. Stop when the time is up.</p><div class="row"><button data-act="clock" data-min="${b}" data-kind="learn" data-ref="${id}">Start ${b}-minute timer</button></div></div>${notes}${area('note-' + id, 'Explain it as if to a junior…', 'Now close everything and explain it in your own words')}${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="learn">I can explain it</button>`;
-  if (st === 2) body = `<div class="card stack"><h2>Practise with notes closed</h2><p>Solve each on paper before you look.</p><div class="row"><button data-act="clock" data-min="${b}" data-kind="apply" data-ref="${id}">Start ${b}-minute timer</button></div></div><div>${t.p.map(p => `<details><summary><span class="tag">${esc(p[0])}</span> ${esc(p[1])}</summary><p class="softbox">${esc(p[2])}</p></details>`).join('')}</div>${s.practice ? `<p>More practice: ${link(s.practice)}</p>` : ''}${fails ? `<p class="mut">You have tried the test ${plural(fails, 'time')}. The questions you missed are in your mistake book.</p>` : ''}${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="apply">I solved these</button>`;
+  if (st === 1) body = `${goalsHTML(t, s, b)}<div class="card stack"><p>Do only what is listed above. Stop when the time is up, even mid-video.</p><div class="row"><button data-act="clock" data-min="${b}" data-kind="learn" data-ref="${id}">Start ${b}-minute timer</button></div></div>${notes}${area('note-' + id, 'Explain it as if to a junior…', 'Now close everything and explain it in your own words')}${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="learn">I can explain it</button>`;
+  if (st === 2) body = `${fails && t.goals ? goalsHTML(t, s, 15) : ''}<div class="card stack"><h2>Practise with notes closed</h2><p>Solve each on paper before you look.</p><div class="row"><button data-act="clock" data-min="${b}" data-kind="apply" data-ref="${id}">Start ${b}-minute timer</button></div></div><div>${t.p.map(p => `<details><summary><span class="tag">${esc(p[0])}</span> ${esc(p[1])}</summary><p class="softbox">${esc(p[2])}</p></details>`).join('')}</div>${s.practice ? `<p>More practice: ${link(s.practice)}</p>` : ''}${fails ? `<p class="mut">You have tried the test ${plural(fails, 'time')}. The questions you missed are in your mistake book.</p>` : ''}${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="apply">I solved these</button>`;
   if (st === 3) body = `<div class="card stack"><h2>Something you haven’t seen</h2><p>${esc(t.apply[0])}</p></div>${area('app-' + id, 'Work it out here or on paper…', 'Your approach')}<details><summary>Show one good answer</summary><p class="softbox">${esc(t.apply[1])}</p></details>${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="apply">Done, compare and move on</button>`;
   if (st === 4) body = `<div class="card stack"><h2>Prove it</h2><p>No notes. Questions from this topic, mixed with a few from earlier ones. You need at least 80%.</p><button class="go" data-act="gate" data-id="${id}">Take the test</button></div><button class="quiet" data-act="back" data-id="${id}">Go back and practise more</button>${stuck}`;
-  return `<div class="wrap narrow gap in">${head}${bar}${body}<button class="quiet" data-act="park" data-id="${id}" style="justify-self:start">Park this topic</button></div>`;
+  return `<div class="wrap narrow gap in">${head}${bar}${body}${doubtBox(id)}<button class="quiet" data-act="park" data-id="${id}" style="justify-self:start">Park this topic</button></div>`;
 };
 
 // review session: recall first, then one question
@@ -120,8 +139,27 @@ V.review = () => {
   const top = `<div class="row sp"><h1>Recall</h1><span class="tag">${r.i + 1} of ${r.list.length}</span></div>`;
   if (Z && Z.at === route) return `<div class="wrap narrow gap">${top}${quizHTML()}</div>`;
   if (it.kind === 'mistake') { const m = S.mistakes[it.id] || {}; return `<div class="wrap narrow gap in">${top}<div class="card stack"><p class="mut">You missed this kind of question before.</p>${m.think ? `<p>Back then you thought: “${esc(m.think)}”</p>` : ''}<button class="go" data-act="rvq">Try it again</button></div></div>`; }
+  if (it.kind === 'doubt') { const d = getD(it.id) || {}; return `<div class="wrap narrow gap in">${top}<div class="stack"><p class="mut">You once asked:</p><h2>${esc(d.text)}</h2></div>${area('rv-' + it.id, 'The answer is…', 'Answer it from memory')}${r.show ? `<div class="softbox stack"><p><b>What you wrote back then</b></p><p style="white-space:pre-wrap">${esc(d.ans)}</p></div><div class="row"><button class="go" data-act="rvd" data-ok="1">I remembered it</button><button data-act="rvd">Not yet</button></div>` : '<button class="go" data-act="rvshow">Show my answer</button>'}</div>`; }
   const t = C.topics[it.id];
   return `<div class="wrap narrow gap in">${top}<div class="stack"><h2>${esc(t.name)}</h2><p>Write down everything you remember. Rough words are fine.</p></div>${area('rv-' + it.id, 'I remember that…', 'From memory')}${r.show ? `<div class="stack"><h2>Tick what you had</h2><div>${t.keys.map((k, i) => `<label class="ck"><input type="checkbox" data-key="${i}">${esc(k)}</label>`).join('')}</div><button class="go" data-act="rvq">One question to finish</button></div>` : '<button class="go" data-act="rvshow">Show the key points</button>'}</div>`;
+};
+// ---------- doubts ----------
+const getD = id => ((S.meta.doubts || {}).items || {})[id];
+const setD = (id, d) => { const items = Object.assign({}, (S.meta.doubts || {}).items); if (d === null) delete items[id]; else items[id] = Object.assign({}, items[id], d); setMeta('doubts', { items }); };
+const doubtPrompt = d => { const t = C.topics[d.topic]; return `I am a first-year electronics student${t ? ` learning ${t.name} (${C.sub[t.sid].name})` : ''}. My doubt: ${d.text}\n\nExplain it in about four lines, in simple words. Then ask me two short questions and wait for my answers. If I get one wrong, explain it a different way, for example with an everyday picture or a worked example, and ask two new questions. When I get both right, give me a two-line summary to save.`; };
+V.doubts = () => {
+  const a = E.doubts(S), op = a.filter(d => !d.ans), ok = a.filter(d => d.ans).reverse(), tn = d => C.topics[d.topic] ? esc(C.topics[d.topic].name) : 'No topic yet';
+  return `<div class="wrap narrow gap in"><div class="stack">${learnSeg('doubts')}<h1>Doubts</h1><p class="mut">Write a question down the moment it appears, then carry on. One comes back each day until you have answered it.</p></div>${doubtBox('')}
+  <div class="stack"><div class="row sp"><h2>${op.length ? plural(op.length, 'open doubt') : 'No open doubts'}</h2>${op.length > 1 ? '<button data-act="dcopy">Copy them all</button>' : ''}</div><div class="list">${op.map(d => `<div class="item"><div><b>${esc(d.text)}</b><br><span class="mut sm">${tn(d)}</span></div><a class="btn" href="#d-${esc(d.id)}">Tackle it</a></div>`).join('')}</div></div>
+  ${ok.length ? `<div class="stack"><h2>Answered</h2><div>${ok.map(d => `<details><summary>${esc(d.text)}</summary><div class="softbox stack"><p style="white-space:pre-wrap">${esc(d.ans)}</p><p class="mut sm">${tn(d)}. ${d.due ? 'Back on ' + nice(d.due) + '.' : 'Remembered for good.'}</p><div class="row"><a class="btn" href="#d-${esc(d.id)}">Change my answer</a></div></div></details>`).join('')}</div></div>` : ''}</div>`;
+};
+V.d = id => {
+  const d = getD(id); if (!d) return V.doubts();
+  const m = E.matchDoubt(C, d.text, d.topic), p = doubtPrompt(d);
+  return `<div class="wrap narrow gap in"><div class="stack"><a href="#doubts" class="mut">Doubts</a><h1 class="dq">${esc(d.text)}</h1></div>
+  ${m.length ? `<div class="stack"><h2>This may answer it</h2><div class="list">${m.map(x => { const t = C.topics[x.id], l = E.lesson(S, C, x.id, x.g); return `<div class="item goal"><div class="stack" style="gap:10px"><b>${esc(l.title)}</b><div class="para sm">${esc(l.rounds[0].text)}</div><div><button class="mini" data-act="teach" data-id="${t.id}" data-g="${x.g}">Teach me this</button></div></div></div>`; }).join('')}</div></div>` : '<p class="softbox">Nothing in Tapeout matches this closely, so ask outside.</p>'}
+  <div class="stack"><h2>${m.length ? 'Still unclear? Ask an AI' : 'Ask an AI'}</h2><p>This sends your doubt with instructions to explain briefly, test you, and explain it another way if you miss.</p><div class="row"><a class="btn" href="https://claude.ai/new?q=${encodeURIComponent(p)}" target="_blank" rel="noopener">Ask Claude</a><button data-act="dask" data-id="${esc(id)}">Copy for any AI tool</button></div></div>
+  <div class="stack"><h2>Close it in your own words</h2>${d.ans && drafts['ans-' + id] === undefined ? (drafts['ans-' + id] = d.ans, '') : ''}${area('ans-' + id, 'So the reason is…', 'Your answer. It will come back for review, so write it for your future self')}<div class="row"><button class="go" data-act="dans" data-id="${esc(id)}">Save my answer</button>${d.ans ? '' : `<button data-act="dlater" data-id="${esc(id)}">Not today</button>`}<button class="quiet" data-act="ddel" data-id="${esc(id)}">Delete</button></div></div></div>`;
 };
 V.mistakes = () => {
   const a = Object.entries(S.mistakes).sort((x, y) => (y[1].sure ? 1 : 0) - (x[1].sure ? 1 : 0) || y[1].at - x[1].at), open = a.filter(x => x[1].due), fixed = a.length - open.length;
@@ -132,7 +170,7 @@ V.mistakes = () => {
 const KIND = { exam: ['Exam', '#ff7a63'], study: ['Study', '#8b7bf0'], review: ['Reviews', '#3fb8a2'], apply: ['Applications', '#d99a2b'], other: ['Other', '#b06a9a'] };
 function dayItems(d) {
   const a = [], t = today(), p = prof(); let n = 0;
-  if (d >= t) { for (const x of Object.values(S.topics).concat(Object.values(S.mistakes))) if (x.due && (x.due === d || (d === t && x.due < t)) && (x.s === 'done' || x.text)) n++; if (n) a.push({ type: 'review', title: plural(n, 'review') + ' due' }); }
+  if (d >= t) { for (const x of Object.values(S.topics).concat(Object.values(S.mistakes), E.doubts(S))) if (x.due && (x.due === d || (d === t && x.due < t)) && (x.s === 'done' || x.text)) n++; if (n) a.push({ type: 'review', title: plural(n, 'review') + ' due' }); }
   if (d >= t && p.days.includes(E.at(d).getDay()) && !Object.values(S.events).some(e => e.type === 'exam' && E.diff(e.date, d) >= 0 && E.diff(e.date, d) <= 3)) a.push({ type: 'study', title: 'Study session, ' + p.time });
   TAPEOUT.internships.forEach(i => { if (i.apply + '-01' === d) a.push({ type: 'apply', title: i.name + ': usually opens this month' }); });
   Object.entries(S.events).forEach(([id, e]) => { if (e.date === d) a.push(Object.assign({ id }, e)); });
@@ -264,9 +302,9 @@ V.data = () => {
 };
 
 // ---------- drawing ----------
-const owner = { today: 'today', learn: 'learn', s: 'learn', t: 'learn', mistakes: 'learn', review: 'today', calendar: 'calendar', build: 'build', p: 'build', career: 'career', resume: 'career', internships: 'career', certificates: 'career', roles: 'career' };
+const owner = { today: 'today', learn: 'learn', s: 'learn', t: 'learn', mistakes: 'learn', doubts: 'learn', d: 'learn', review: 'today', calendar: 'calendar', build: 'build', p: 'build', career: 'career', resume: 'career', internships: 'career', certificates: 'career', roles: 'career' };
 function paint() {
-  const m = route.match(/^([stp])-(.+)$/), k = m ? m[1] : V[route] && route.length > 1 ? route : 'today';
+  const m = route.match(/^([stpd])-(.+)$/), k = m ? m[1] : V[route] && route.length > 1 ? route : 'today';
   const open = [...app.querySelectorAll('details[open]')].map(d => d.querySelector('summary').textContent), ticks = [...app.querySelectorAll('[data-key]:checked')].map(x => x.dataset.key), same = app.dataset.r === route;
   app.innerHTML = V[k](m && m[2]);
   if (same) { app.querySelectorAll('.in').forEach(x => x.classList.remove('in')); app.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; }); if (!Z) ticks.forEach(t => { const e = app.querySelector(`[data-key="${t}"]`); if (e) e.checked = true; }); }
@@ -276,7 +314,7 @@ function paint() {
 const smooth = f => document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches ? document.startViewTransition(f) : f();
 function nav() {
   const r = location.hash.slice(1) || 'today'; if (r === route) return;
-  route = r; since = Date.now(); if (Z && Z.at !== r) Z = null; ui.rv = null; ui.iv = null; if (ui.win && r !== 't-' + ui.win) ui.win = null; ui.wipe = 0;
+  route = r; since = Date.now(); if (Z && Z.at !== r) Z = null; ui.rv = null; ui.iv = null; if (ui.win && r !== 't-' + ui.win) ui.win = null; ui.wipe = 0; if (ui.tl && r !== 't-' + ui.tl.id) ui.tl = null;
   smooth(() => { paint(); scrollTo(0, 0); app.focus({ preventScroll: true }); });
 }
 const to = h => { if (location.hash === h) { route = ''; nav(); } else location.hash = h; };
@@ -296,14 +334,34 @@ const A = {
   pick(d) { Z.pick = +d.i; paint(); const e = app.querySelector(`[data-i="${d.i}"]`); if (e) e.focus({ preventScroll: true }); },
   answer(d) { const q = Z.list[Z.i], pick = d.idk ? '' : q.opts[Z.pick]; if (d.idk) Z.pick = null; Z.res[Z.i] = { ok: pick === q.right, sure: !!d.sure, pick, id: q.id }; Z.shown = true; paint(); },
   qnext() { const q = Z.list[Z.i], r = Z.res[Z.i], th = take('think'); if (!r.ok && !Z.noBook) saveMistake(q, r, th); if (Z.i + 1 < Z.list.length) { Z.i++; Z.pick = null; Z.shown = false; smooth(paint); } else { const z = Z; Z = null; z.onEnd(z.res); smooth(paint); scrollTo(0, 0); } },
+  teach(d) { const g = +d.g || 0, r = 't-' + d.id; ui.tl = { id: d.id, g, r: 0, L: E.lesson(S, C, d.id, g), st: '' }; since = Date.now(); if (route !== r) to('#' + r); else { smooth(paint); scrollTo(0, 0); } },
+  tltest() {
+    const l = ui.tl, k = E.ROUND, way = l.L.rounds[l.r].way.id;
+    quiz(l.L.qs.slice(l.r * k, l.r * k + k), r => {
+      const ok = r.every(x => x.ok);
+      if (way) { const w = S.meta.ways || {}, o = w[way] || [0, 0]; setMeta('ways', Object.assign({}, w, { [way]: [o[0] + (ok ? 1 : 0), o[1] + 1] })); }
+      l.guess = r.some(x => x.ok && !x.sure); l.st = ok ? 'pass' : l.r + 1 < l.L.rounds.length ? '' : 'stuck';
+      if (ok) { const x = S.topics[l.id]; if (x && x.s) setT(l.id, { taught: Object.assign({}, x.taught, { [l.g]: 1 }) }); } else if (l.st === '') l.r++;
+      if (l.st) log('learn', l.id);
+    }, { noBook: 1 });
+  },
+  tlmore() { ui.tl.r++; ui.tl.st = ''; smooth(paint); scrollTo(0, 0); },
+  tlend() { ui.tl = null; smooth(paint); scrollTo(0, 0); },
+  dadd(d) { const v = take('dbt-' + (d.id || 'new')); if (!v) return toast('Write your doubt first.'); let topic = d.id; if (!topic) { const m = E.matchDoubt(C, v)[0]; topic = m ? m.id : ''; } setD('q' + Date.now().toString(36), { text: v, topic, at: Date.now() }); toast('Saved. It will come back tomorrow, or tackle it now under Learn, Doubts.'); if (ui.tl && ui.tl.st === 'stuck') ui.tl = null; paint(); },
+  dask(d) { copy(doubtPrompt(getD(d.id)), 'Copied. Paste it into any AI tool.'); },
+  dcopy() { copy('I am a first-year electronics student. Help me clear these doubts one at a time. For each, explain it in about four lines, ask me two questions, and explain it another way if I miss one.\n\n' + E.doubts(S).filter(x => !x.ans).map((x, i) => `${i + 1}. ${x.text}${C.topics[x.topic] ? ' (' + C.topics[x.topic].name + ')' : ''}`).join('\n'), 'All open doubts copied.'); },
+  dans(d) { const v = take('ans-' + d.id); if (!v) return toast('Write the answer in your own words first.'); setD(d.id, { ans: v, rev: 0, due: E.add(today(), 1) }); log('learn', 'doubt'); toast('Doubt cleared. It comes back tomorrow for a quick check.'); to('#doubts'); },
+  dlater(d) { setD(d.id, { tried: today() }); toast('It will come back tomorrow.'); to('#today'); },
+  ddel(d) { take('ans-' + d.id); setD(d.id, null); toast('Deleted.'); to('#doubts'); },
+  rvd(d) { const r = ui.rv, it = r.list[r.i], ok = !!d.ok; take('rv-' + it.id); setD(it.id, E.review(getD(it.id), ok, today())); log('review', it.id, { ok }); if (ok) r.ok++; r.i++; r.show = 0; smooth(paint); scrollTo(0, 0); },
   begin(d) { const a = E.active(S); if (a && a !== d.id) setT(a, { s: 'parked' }); setT(d.id, { s: 'active', step: (S.topics[d.id] || {}).step || 0 }); smooth(paint); },
   park(d) { setT(d.id, { s: 'parked' }); toast('Parked. Your progress is kept.'); to('#today'); },
-  pre(d) { const t = C.topics[d.id]; quiz(E.shuffle(t.qs).slice(0, 2), r => { const all = r.every(x => x.ok && x.sure); log('check', d.id); setT(d.id, { pre: r.filter(x => x.ok).length, step: all ? 4 : 1 }); toast(all ? 'You know this already. Try the test now.' : 'Good. Now you know what to look for.'); }, { noBook: 1 }); },
+  pre(d) { const t = C.topics[d.id]; quiz(E.shuffle(t.qs).slice(0, 2), r => { const all = r.every(x => x.ok && x.sure); log('check', d.id); setT(d.id, { missed: r.filter(x => !x.ok).map(x => x.id), known: r.filter(x => x.ok && x.sure).map(x => x.id), pre: r.filter(x => x.ok).length, step: all ? 4 : 1 }); toast(all ? 'You know this already. Try the test now.' : 'Good. Now you know what to look for.'); }, { noBook: 1 }); },
   step(d) { const t = C.topics[d.id], st = S.topics[d.id].step || 0, x = { step: E.nextOf(t, st) }; if (st === 1) { const n = take('note-' + d.id); if (n) x.note = n; } if (st === 3) take('app-' + d.id); log(d.kind, d.id); setT(d.id, x); smooth(paint); scrollTo(0, 0); },
   back(d) { setT(d.id, { step: C.topics[d.id].p.length ? 2 : 1 }); smooth(paint); },
   gate(d) { quiz(E.doneTest(S, C, d.id), r => { const ok = r.filter(x => x.ok).length, pass = E.passes(ok, r.length), g = (S.topics[d.id].gates || []).concat({ t: Date.now(), ok, n: r.length, pass }); log('apply', d.id); if (pass) { setT(d.id, { s: 'done', gates: g, doneAt: Date.now(), rev: 0, due: E.add(today(), 1), step: 4 }); ui.win = d.id; } else { setT(d.id, { gates: g, step: C.topics[d.id].p.length ? 2 : 1 }); toast(`${ok} of ${r.length}. Not yet, but now you know exactly what to fix.`, 5000); } }, { mixed: 1 }); },
   extra(d) { quiz(E.shuffle(C.topics[d.id].qs).slice(0, 4), r => { log('apply', d.id); toast(r.filter(x => x.ok).length + ' of ' + r.length + ' right.'); }); },
-  redo(d) { const a = E.active(S); if (a) setT(a, { s: 'parked' }); setT(d.id, { s: 'active', step: 1, gates: [] }); smooth(paint); },
+  redo(d) { const a = E.active(S); if (a) setT(a, { s: 'parked' }); setT(d.id, { s: 'active', step: 1, gates: [], taught: {} }); smooth(paint); },
   askai(d) { const t = C.topics[d.id]; copy(`I am an electronics undergraduate learning ${t.name} (${C.sub[t.sid].name}). I am stuck on: [WRITE IT HERE]. Do not give me the answer straight away. Ask me one question at a time to find what I misunderstand, then give me one new problem to check.`, 'Copied. Paste it into any AI tool.'); },
   rvshow() { ui.rv.show = 1; paint(); },
   rvq() {
@@ -359,7 +417,7 @@ document.addEventListener('change', async e => {
 // gentle tilt of the die on computers
 app.addEventListener('pointermove', e => { const d = $('die'); if (!d || e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion:reduce)').matches) return; const r = d.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; d.style.transform = Math.abs(x) < .6 && Math.abs(y) < .6 ? `perspective(1100px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg)` : ''; });
 // new data from another device: redraw unless you are in the middle of something
-St.on(k => { if (k === 'remote') { C = E.buildIndex(TAPEOUT, S.packs); if (!Z && !ui.iv && !ui.rv && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) paint(); else stale = true; } else if (k === 'state' && $('sync') && route === 'data' && !/INPUT|SELECT/.test((document.activeElement || {}).tagName)) paint(); });
+St.on(k => { if (k === 'remote') { C = E.buildIndex(TAPEOUT, S.packs); if (!Z && !ui.iv && !ui.rv && !ui.tl && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) paint(); else stale = true; } else if (k === 'state' && $('sync') && route === 'data' && !/INPUT|SELECT/.test((document.activeElement || {}).tagName)) paint(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !Z && !ui.iv && !ui.rv && app.dataset.r === 'today') paint(); });
 addEventListener('hashchange', nav); nav(); tick(); St.connect();
 })();
