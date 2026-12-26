@@ -77,3 +77,14 @@ test('content packs are checked before use', () => {
   eq.ok(E.checkPack({ topic: 'nope', q: [] }, C).length); eq.ok(E.checkPack(null, C).length);
   const c = E.buildIndex(TAPEOUT, { p1: { subject: { id: 'new', name: 'New' }, topics: [{ name: 'X', keys: ['k'], apply: ['a', 'b'], q: [['a', 'b', 'c', 'd', 'e', 'f']] }] } }); eq.ok(c.topics['p1-1']);
 });
+test('points and stages come only from finished work', () => {
+  eq.deepEqual([E.progress(S({}), C).pts, E.progress(S({}), C).name], [0, 'Sand']);
+  eq.equal(E.progress(S({ log: log([at(D, { kind: 'learn', min: 90 })]) }), C).pts, 0);
+  const p = E.progress(S({ topics: { 'dig-1': { s: 'done', doneAt: 1 }, 'dig-2': { s: 'active', step: 4 } }, log: log([at(D, { kind: 'review', ok: true }), at(D, { kind: 'review', ok: false })]) }), C);
+  eq.deepEqual([p.pts, p.name, p.left], [110, 'Ingot', 390]);
+});
+test('badges start unearned, are earned by work, and are kept', () => {
+  eq.ok(E.badges(S({}), C, D).every(b => !b.on));
+  eq.deepEqual(E.badges(S({ topics: { 'dig-1': { s: 'done', doneAt: 1, gates: [{ pass: true }] } } }), C, D).filter(b => b.on).map(b => b.id), ['first', 'sharp']);
+  eq.ok(E.badges(S({ meta: { badges: { got: ['clock'] } } }), C, D).find(b => b.id === 'clock').on);
+});

@@ -230,6 +230,31 @@
     return a === null || b === null ? { few: 1 } : { before: b, after: a };
   }
 
+  // ---------- points, stages and badges: worked out from real study, never bought with clicks ----------
+  const STAGES = [['Sand', 0], ['Ingot', 100], ['Wafer', 500], ['Patterned wafer', 1500], ['Wired wafer', 3500], ['Tested die', 6000], ['Packaged chip', 9000]];
+  function progress(S, C) {                 // 100 a topic, 10 a passed review, 15 a project task, 100 a finished project
+    const pts = Object.keys(S.topics).filter(id => C.topics[id] && S.topics[id].doneAt).length * 100 + logItems(S).filter(x => x.kind === 'review' && x.ok).length * 10 +
+      C.projects.reduce((n, p) => n + P(S, p.id).done.length * 15 + (finished(S, p.id) ? 100 : 0), 0);
+    let i = 0; while (i + 1 < STAGES.length && pts >= STAGES[i + 1][1]) i++;
+    const up = STAGES[i + 1];
+    return { pts, i, name: STAGES[i][0], next: up ? up[0] : null, left: up ? up[1] - pts : 0, part: up ? (pts - STAGES[i][1]) / (up[1] - STAGES[i][1]) : 1 };
+  }
+  function badges(S, C, today) {            // once recorded in meta.badges.got, a badge is kept
+    const got = (S.meta.badges || {}).got || [], done = Object.keys(S.topics).filter(id => C.topics[id] && S.topics[id].doneAt), l = logItems(S);
+    return [
+      ['first', 'First light', 'Finish your first topic', 'spark', 38, done.length, 1],
+      ['clock', 'Steady clock', 'Study four good weeks in a row', 'sta', 190, streak(S, today), 4],
+      ['sharp', 'Clean first pass', 'Pass a topic’s test on the first try', 'bolt', 60, done.filter(id => ((S.topics[id].gates || [])[0] || {}).pass).length, 1],
+      ['recall', 'Non-volatile', 'Pass 25 reviews', 'loop', 270, l.filter(x => x.kind === 'review' && x.ok).length, 25],
+      ['bugs', 'Bug squasher', 'Fix 10 mistakes for good', 'bug', 14, Object.values(S.mistakes).filter(m => m.rev >= GAPS.length).length, 10],
+      ['curious', 'Good question', 'Answer five of your own doubts', 'ask', 220, doubts(S).filter(d => d.ans).length, 5],
+      ['block', 'Block powered', 'Finish every topic in one subject', 'chip', 160, Math.max(0, ...C.subs.map(s => s.topics.length ? s.topics.filter(t => T(S, t.id).doneAt).length / s.topics.length : 0)), 1],
+      ['build', 'It works on hardware', 'Finish a project', 'tool', 95, C.projects.filter(p => finished(S, p.id)).length, 1],
+      ['talk', 'Clear signal', 'Try 10 interview questions', 'talk', 338, Object.keys(S.meta.interview || {}).length, 10],
+      ['half', 'Half the chip', 'Light half of all topics', 'phy', 300, done.length, Math.ceil(C.path.length / 2)]
+    ].map(([id, name, how, icon, hue, have, need]) => ({ id, name, how, icon, hue, have: Math.min(have, need), need, on: have >= need || got.includes(id) }));
+  }
+
   // ---------- content packs ----------
   function checkPack(p, C) {                // returns a list of problems, empty when the pack is fine
     const e = [], str = x => typeof x === 'string' && x.trim();
@@ -249,6 +274,6 @@
     return e;
   }
 
-  const api = { GAPS, DAILY, day, at, add, diff, buildIndex, ask, shuffle, isDone, mastered, level, subjectLevel, active, open, studyPlan, wayOrder, lesson, ROUND, doubts, matchDoubt, steps, nextOf, doneTest, passes, review, due, findQ, logItems, streak, mode, rules, block, finished, projectOpen, projectTask, next, pace, roles, bestRole, report, effect, checkPack };
+  const api = { GAPS, DAILY, day, at, add, diff, buildIndex, ask, shuffle, isDone, mastered, level, subjectLevel, active, open, studyPlan, wayOrder, lesson, ROUND, doubts, matchDoubt, steps, nextOf, doneTest, passes, review, due, findQ, logItems, streak, mode, rules, block, finished, projectOpen, projectTask, next, pace, roles, bestRole, report, effect, STAGES, progress, badges, checkPack };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
