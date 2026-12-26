@@ -42,7 +42,7 @@ function log(kind, ref, extra) {
 }
 const badgeS = () => Object.assign({ got: [], seen: [] }, S.meta.badges);
 function keepBadges(seen) { const o = badgeS(), got = E.badges(S, C, today()).filter(b => b.on).map(b => b.id), n = { got, seen: seen ? got : o.seen }; if (n.got.length !== o.got.length || n.seen.length !== o.seen.length) setMeta('badges', n); }
-let themed = false; function look() { const l = S.meta.look || {}, r = document.documentElement; Fun.soundOn = !!l.sound; if (l.theme) { r.dataset.theme = l.theme; themed = true; } else if (themed) { delete r.dataset.theme; themed = false; } }
+let host = null; function look() { const l = S.meta.look || {}, r = document.documentElement; Fun.soundOn = !!l.sound; if (l.theme) { host = host || { was: r.dataset.theme }; r.dataset.theme = l.theme; } else if (host) { if (host.was) r.dataset.theme = host.was; else delete r.dataset.theme; host = null; } }
 let tt; function toast(h, ms) { const t = $('toast'); t.innerHTML = h; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms || 3800); }
 
 // ---------- quiz, used everywhere ----------
