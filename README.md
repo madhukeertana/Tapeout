@@ -21,6 +21,7 @@ It is hosted on Vercel, which updates the live site on every push to `main`. Any
 - **Plan rules:** the plan changes when you watch too much, lose focus, forget too fast, fall behind or get stuck.
 - **Exam mode and comeback mode:** new topics pause before exams, and a missed week never becomes a backlog.
 - **Bit, stages and badges:** a small chip that reacts to you, and points that take you from sand to packaged chip. Only finished topics, passed reviews and project work count.
+- **Gate playground:** flip switches on gates, adders, a multiplexer, a latch and a flip-flop, take six quick challenges, or build circuits from NAND gates.
 - **Career:** interview practice, projects, resume builder, internships, certificates and a role finder.
 
 ## How it is organised
@@ -31,6 +32,7 @@ It is hosted on Vercel, which updates the live site on every push to `main`. Any
 | `js/engine.js` | Every decision: what is next, when to review, when the plan changes. No page code. |
 | `js/store.js` | Saving, backup and import. |
 | `js/fun.js` | Bit the mascot, icons, confetti and optional sounds. |
+| `js/gates.js`, `js/lab.js` | The gate playground: circuits and drawing, then its screen. |
 | `js/app.js` | Screens and buttons. |
 | `css/style.css` | Look and motion. Colours are at the top. |
 | `tests/` | Checks for the engine and every question. |

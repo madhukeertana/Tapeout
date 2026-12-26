@@ -62,7 +62,7 @@ function saveMistake(q, r, think) { const m = S.mistakes[q.id] || { n: 0 }; St.p
 const icon = { today: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>', learn: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>', build: '<path d="M14 6a4 4 0 0 0 5 5l-8.500 8.500a2.800 2.800 0 0 1-4-4L15 7M14 6l3-3 4 4-2 4"/>', career: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' };
 const tabs = [['today', 'Today'], ['learn', 'Learn'], ['calendar', 'Calendar'], ['build', 'Build'], ['career', 'Career']];
 const seg = (a, cur) => `<nav class="seg" aria-label="Sections">${a.map(x => `<a href="#${x[0]}" ${x[0] === cur ? 'aria-current="page"' : ''}>${x[1]}</a>`).join('')}</nav>`;
-const learnSeg = c => seg([['learn', 'Roadmap'], ['doubts', 'Doubts'], ['mistakes', 'Mistake book']], c), careerSeg = c => seg([['career', 'Interview'], ['resume', 'Resume'], ['internships', 'Internships'], ['certificates', 'Certificates'], ['roles', 'Role finder']], c), meSeg = c => seg([['me', 'Plan'], ['style', 'Study style'], ['shelf', 'Badges'], ['report', 'Monthly check'], ['content', 'Add content'], ['data', 'Settings']], c);
+const learnSeg = c => seg([['learn', 'Roadmap'], ['doubts', 'Doubts'], ['mistakes', 'Mistake book'], ['gates', 'Gates']], c), careerSeg = c => seg([['career', 'Interview'], ['resume', 'Resume'], ['internships', 'Internships'], ['certificates', 'Certificates'], ['roles', 'Role finder']], c), meSeg = c => seg([['me', 'Plan'], ['style', 'Study style'], ['shelf', 'Badges'], ['report', 'Monthly check'], ['content', 'Add content'], ['data', 'Settings']], c);
 function die() {
   const a = E.active(S);
   return `<div class="die" id="die"><div class="floor">${C.subs.map(s => `<a class="blk ${s.depth === 'core' ? 'core' : ''} ${s.topics.every(t => E.isDone(S, t.id)) ? 'full' : ''}" style="--h:${+s.hue || 0}" href="#s-${esc(s.id)}" aria-label="${esc(s.name)}, ${pct(E.subjectLevel(S, s))} complete">${s.depth === 'core' ? Fun.glyph(s.id) : ''}<b>${esc(s.name)}</b><span class="cells">${s.topics.map(t => `<i class="${t.id === a ? 'now' : ''}" style="--v:${E.level(S, t.id).toFixed(2)}"></i>`).join('')}</span></a>`).join('')}<span class="mark">Tapeout<br>${esc(prof().target.slice(0, 4))}</span></div></div>`;
@@ -132,7 +132,7 @@ V.t = id => {
   if (ui.tl && ui.tl.id === id) return `<div class="wrap narrow gap in">${head}${teachHTML(t)}</div>`;
   if (ui.win === id) return `<div class="wrap narrow stack win" style="--h:${+s.hue || 0}"><div class="chip">${Fun.bit('joy')}</div><h1>${esc(t.name)} is lit</h1><p class="row" style="justify-content:center"><span class="tag ok">+100 points</span>${ui.up ? `<span class="tag hot">You are now: ${ui.up}</span>` : ''}</p><p>You proved it without notes. Short reviews will come back after 1, 3, 7 and 21 days.</p>${go('#today', 'What’s next')}<div style="text-align:left;width:100%">${doubtBox(id)}</div></div>`;
   const notes = `<div class="stack"><h2>Key points</h2><ul>${t.keys.map(k => `<li>${esc(k)}</li>`).join('')}</ul>${t.trap ? `<p class="softbox"><b>Common mistake.</b> ${esc(t.trap)}</p>` : ''}</div>`;
-  if (x.s === 'done') return `<div class="wrap narrow gap in">${head}<div class="row"><span class="tag ok">${E.mastered(S, id) ? 'Mastered' : 'Done'}</span>${x.due ? `<span class="mut">Next review ${nice(x.due)}</span>` : ''}</div>${x.note ? `<div class="stack"><h2>In your words</h2><p style="white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}<details><summary>Show the key points</summary>${notes}</details><div class="row"><button data-act="extra" data-id="${id}">Practise again</button><button class="quiet" data-act="redo" data-id="${id}">Study it again from the start</button></div>${doubtBox(id)}</div>`;
+  if (x.s === 'done') return `<div class="wrap narrow gap in">${head}<div class="row"><span class="tag ok">${E.mastered(S, id) ? 'Mastered' : 'Done'}</span>${x.due ? `<span class="mut">Next review ${nice(x.due)}</span>` : ''}</div>${x.note ? `<div class="stack"><h2>In your words</h2><p style="white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}<details><summary>Show the key points</summary>${notes}</details>${labCard(id)}<div class="row"><button data-act="extra" data-id="${id}">Practise again</button><button class="quiet" data-act="redo" data-id="${id}">Study it again from the start</button></div>${doubtBox(id)}</div>`;
   if (x.s !== 'active') {
     const op = E.open(S, C, id);
     return `<div class="wrap narrow gap in">${head}<div class="card stack"><p>${op ? 'First, two quick questions to see what you already know. No teaching until then.' : 'This opens when you finish the topic before it. You can open it early if you already know that part.'}</p>${a && a !== id && C.topics[a] ? `<p class="mut">You are working on ${esc(C.topics[a].name)}. Starting this will park it, with your progress kept.</p>` : ''}<div class="row"><button class="go" data-act="begin" data-id="${id}">${op ? x.s === 'parked' ? 'Pick it up again' : 'Start' : 'Open it early'}</button></div></div><p class="mut">About ${t.h} hours in total, in short sessions.</p></div>`;
@@ -145,7 +145,7 @@ V.t = id => {
   if (st === 2) body = `${fails && t.goals ? goalsHTML(t, s, 15) : ''}<div class="card stack"><h2>Practise with notes closed</h2><p>Solve each on paper before you look.</p><div class="row"><button data-act="clock" data-min="${b}" data-kind="apply" data-ref="${id}">Start ${b}-minute timer</button></div></div><div>${t.p.map(p => `<details><summary><span class="tag">${esc(p[0])}</span> ${esc(p[1])}</summary><p class="softbox">${esc(p[2])}</p></details>`).join('')}</div>${s.practice ? `<p>More practice: ${link(s.practice)}</p>` : ''}${fails ? `<p class="mut">You have tried the test ${plural(fails, 'time')}. The questions you missed are in your mistake book.</p>` : ''}${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="apply">I solved these</button>`;
   if (st === 3) body = `<div class="card stack"><h2>Something you haven’t seen</h2><p>${esc(t.apply[0])}</p></div>${area('app-' + id, 'Work it out here or on paper…', 'Your approach')}<details><summary>Show one good answer</summary><p class="softbox">${esc(t.apply[1])}</p></details>${stuck}<button class="go" data-act="step" data-id="${id}" data-kind="apply">Done, compare and move on</button>`;
   if (st === 4) body = `<div class="card stack"><h2>Prove it</h2><p>No notes. Questions from this topic, mixed with a few from earlier ones. You need at least 80%.</p><button class="go" data-act="gate" data-id="${id}">Take the test</button></div><button class="quiet" data-act="back" data-id="${id}">Go back and practise more</button>${stuck}`;
-  return `<div class="wrap narrow gap in">${head}${bar}${body}${doubtBox(id)}<button class="quiet" data-act="park" data-id="${id}" style="justify-self:start">Park this topic</button></div>`;
+  return `<div class="wrap narrow gap in">${head}${bar}${st > 0 && st < 4 ? labCard(id) : ''}${body}${doubtBox(id)}<button class="quiet" data-act="park" data-id="${id}" style="justify-self:start">Park this topic</button></div>`;
 };
 
 // review session: recall first, then one question
@@ -328,12 +328,13 @@ V.data = () => {
 };
 
 // ---------- drawing ----------
-const owner = { today: 'today', learn: 'learn', s: 'learn', t: 'learn', mistakes: 'learn', doubts: 'learn', d: 'learn', review: 'today', calendar: 'calendar', build: 'build', p: 'build', career: 'career', resume: 'career', internships: 'career', certificates: 'career', roles: 'career' };
+const owner = { today: 'today', learn: 'learn', s: 'learn', t: 'learn', mistakes: 'learn', gates: 'learn', doubts: 'learn', d: 'learn', review: 'today', calendar: 'calendar', build: 'build', p: 'build', career: 'career', resume: 'career', internships: 'career', certificates: 'career', roles: 'career' };
 function paint() {
   const m = route.match(/^([stpd])-(.+)$/), k = m ? m[1] : V[route] && route.length > 1 ? route : 'today';
   const open = [...app.querySelectorAll('details[open]')].map(d => d.querySelector('summary').textContent), ticks = [...app.querySelectorAll('[data-key]:checked')].map(x => x.dataset.key), same = app.dataset.r === route;
   look(); app.innerHTML = V[k](m && m[2]);
   if (same) { app.querySelectorAll('.in').forEach(x => x.classList.remove('in')); app.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; }); if (!Z) ticks.forEach(t => { const e = app.querySelector(`[data-key="${t}"]`); if (e) e.checked = true; }); }
+  app.querySelectorAll('.seg').forEach(g => { const c = g.querySelector('[aria-current]'); if (c) g.scrollLeft = c.offsetLeft - g.offsetLeft - (g.clientWidth - c.offsetWidth) / 2; });
   app.dataset.r = route; stale = false;
   $('nav').innerHTML = tabs.map(t => `<a href="#${t[0]}" ${owner[k] === t[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[t[0]]}</svg>${t[1]}</a>`).join('');
 }
@@ -353,8 +354,15 @@ async function download(name, text, type) {
 
 const cheer = () => { Fun.sound('win'); setTimeout(() => Fun.burst(null, 60), 350); };
 
+// ---------- gate playground ----------
+const LAB = { 'dig-2': ['NAND', 'See each gate and its truth table in action.'], 'dig-4': ['fa', 'Try an adder and a multiplexer with real switches.'], 'dig-5': ['dff', 'Flip D and CLK, and watch what the flip-flop remembers.'] };
+const labCard = id => LAB[id] ? `<div class="labcard"><span class="ico" style="--h:190">${Fun.glyph('dig')}</span><div><b>Play with it</b><br><span class="mut sm">${LAB[id][1]}</span></div><button class="mini" data-act="lab" data-n="${LAB[id][0]}">Open</button></div>` : '';
+const lab = window.Lab({ esc, paint, toast, log, cheer, go: h => to(h), saved: () => S.meta.lab || {}, save: d => setMeta('lab', Object.assign({}, S.meta.lab, d)) });
+V.gates = () => lab.view(learnSeg('gates'));
+
 // ---------- what each button does ----------
 const A = {
+  ...lab.acts,
   poke(d, b) { $('say').textContent = Fun.line(); b.innerHTML = Fun.bit('joy', 'hop'); Fun.sound('pick'); },
   start() { const n = E.next(S, C, today()); if (n.type === 'topic' || n.type === 'new') to(n.href); else if (n.type === 'project') { startClock(n.min, 'project', n.id); to(n.href); } else to(n.href); },
   clock(d) { if (clock) return toast('A timer is already running.'); startClock(+d.min, d.kind, d.ref); },

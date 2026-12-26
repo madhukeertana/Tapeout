@@ -251,6 +251,7 @@
       ['block', 'Block powered', 'Finish every topic in one subject', 'chip', 160, Math.max(0, ...C.subs.map(s => s.topics.length ? s.topics.filter(t => T(S, t.id).doneAt).length / s.topics.length : 0)), 1],
       ['build', 'It works on hardware', 'Finish a project', 'tool', 95, C.projects.filter(p => finished(S, p.id)).length, 1],
       ['talk', 'Clear signal', 'Try 10 interview questions', 'talk', 338, Object.keys(S.meta.interview || {}).length, 10],
+      ['nand', 'NAND is enough', 'Build all five circuits in the gate playground', 'dig', 25, Object.keys((S.meta.lab || {}).built || {}).length, 5],
       ['half', 'Half the chip', 'Light half of all topics', 'phy', 300, done.length, Math.ceil(C.path.length / 2)]
     ].map(([id, name, how, icon, hue, have, need]) => ({ id, name, how, icon, hue, have: Math.min(have, need), need, on: have >= need || got.includes(id) }));
   }
